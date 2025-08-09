@@ -1,0 +1,19 @@
+# Backend (Python)
+backend/.venv/
+backend/__pycache__/
+backend/*.pyc
+backend/.env
+backend/.vscode/
+
+# Frontend (JavaScript/Vue)
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.vscode/
+frontend/.DS_Store
+
+# General
+.DS_Store
+*.log
+*.tmp
+*.temp

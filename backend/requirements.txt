@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+numpy
+matplotlib
+pyserial
+pydantic
+python-multipart
