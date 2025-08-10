@@ -199,15 +199,10 @@ void executeGCode(const GCodeCommand& cmd) {
       case 3: penDown(); break;  // M3 pluma abajo
       case 5: penUp(); break;    // M5 pluma arriba
       case 114:
-        Serial.print("X:");
-        Serial.print(currentX);
-        Serial.print(" Y:");
-        Serial.print(currentY);
-        Serial.print(" (");
-        Serial.print(stepsToMm(currentX), 2);
-        Serial.print(", ");
-        Serial.print(stepsToMm(currentY), 2);
-        Serial.println(" mm)");
+        float xmm = stepsToMm(currentX);
+        float ymm = stepsToMm(currentY);
+        Serial.print("POS X:"); Serial.print(xmm, 3);
+        Serial.print(" Y:");    Serial.println(ymm, 3);
         break;
       default: ok = false; break;
     }
