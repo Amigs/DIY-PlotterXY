@@ -32,6 +32,9 @@ const props = defineProps({
     mode: { type: String, default: 'dibujo' }, // dibujo | ia | mimic
     shapes: { type: Array, default: () => [] },
 
+    port: { type: String, default: "" },
+    baud: { type: Number, default: 115200 },
+
     // espacio real
     box: { type: Number, default: 65 },   // mm (placa)
     workMm: { type: Number, default: 35 }, // mm (área interna)
@@ -479,8 +482,34 @@ function commitText() {
     textOverlay._editingIndex = null
     draw()
 }
+/* ==== WS ==== */
+function wsUrl() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    return `${proto}://${location.hostname}:8000/ws/mimic`
+}
+function wsSend(obj) { try { ws.value?.readyState === 1 && ws.value.send(JSON.stringify(obj)) } catch { } }
+
+function connectWS() {
+    console.log('Conectando a WebSocket:', wsUrl())
+    if (!props.port) return
+    const s = new WebSocket(wsUrl())
+    ws.value = s
+    s.onopen = () => {
+        wsReady.value = true
+        wsSend({ t: 'hello', port: props.port, baud: props.baud, feed: props.feed, rapid: props.rapid })
+    }
+    s.onclose = () => { wsReady.value = false; ws.value = null }
+    s.onerror = () => { wsReady.value = false }
+    s.onmessage = (ev) => {
+        // opcional: manejar acks / errores
+        // console.log('WS:', ev.data)
+    }
+}
 
 /* =================== Mimic =================== */
+const penDown = ref(false)
+const ws = ref(null)
+const wsReady = ref(false)
 const mimicPos = reactive({ x: 0, y: 0 })
 const lastKey = ref('')
 function clampMimicToActive() {
@@ -490,14 +519,27 @@ function clampMimicToActive() {
 }
 function onKey(e) {
     if (props.mode !== 'mimic') return
-    const step = 1 // mm
+    const step = computeGridStepMm()
+    let moved = false
     if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', ' '].includes(e.key)) e.preventDefault()
     switch (e.key) {
-        case 'ArrowLeft': mimicPos.x -= step; break
-        case 'ArrowRight': mimicPos.x += step; break
-        case 'ArrowUp': mimicPos.y += step; break
-        case 'ArrowDown': mimicPos.y -= step; break
-        case ' ': break
+        case 'ArrowLeft': mimicPos.x -= step; moved = true; break
+        case 'ArrowRight': mimicPos.x += step; moved = true; break
+        case 'ArrowUp': mimicPos.y += step; moved = true; break
+        case 'ArrowDown': mimicPos.y -= step; moved = true; break
+        case ' ':
+            penDown.value = !penDown.value
+            wsSend({ t: 'pen', down: penDown.value })
+            break
+        case 'h': case 'H':
+            wsSend({ t: 'home' })
+            break
+    }
+    if (moved) {
+        clampMimicToActive()
+        console.log(`{ t: 'move', x: ${mimicPos.x}, y: ${mimicPos.y} }`)
+        wsSend({ t: 'move', x: mimicPos.x, y: mimicPos.y })
+        //draw()
     }
     clampMimicToActive()
     lastKey.value = e.key === ' ' ? 'Space' : e.key
@@ -745,13 +787,15 @@ function pointFromEventMmRaw(e) {
 }
 
 onMounted(() => {
-  bind(); draw()
-  if (document.fonts?.ready) { document.fonts.ready.then(draw) }
-  document.addEventListener('fonts:ready', draw) // del loader
+    connectWS();
+    bind(); draw()
+    if (document.fonts?.ready) { document.fonts.ready.then(draw) }
+    document.addEventListener('fonts:ready', draw) // del loader
 })
 onBeforeUnmount(() => {
-  unbind()
-  document.removeEventListener('fonts:ready', draw)
+    try { ws.value?.close() } catch { }
+    unbind()
+    document.removeEventListener('fonts:ready', draw)
 })
 
 watch(

@@ -161,8 +161,8 @@ async function sendToPlotter() {
             <CanvasStage :mode="mode" :shapes="shapes" :box="cfg.box" :workMm="cfg.workMm" :margin="cfg.margin"
                 :steps="cfg.steps" :gridMm="cfg.gridMm" :flipY="cfg.flipY" :feed="cfg.feed" :rapid="cfg.rapid"
                 :tool="ui.tool" :fontFamily="ui.fontFamily" :fontSizeMm="ui.fontSizeMm" :textAlign="ui.textAlign"
-                :snapGrid="ui.snapGrid" @add-shape="addShape" @update-last-path="updateLastPath" @push-undo="pushUndo"
-                @mimic:update="mimicState = $event" />
+                :snapGrid="ui.snapGrid" :port="cfg.port" :baud="cfg.baud" @add-shape="addShape"
+                @update-last-path="updateLastPath" @push-undo="pushUndo" @mimic:update="mimicState = $event" />
 
             <component :is="currentPanel" v-bind="panelProps" @undo="undo" @redo="redo" @clear="clearAll" />
         </main>
