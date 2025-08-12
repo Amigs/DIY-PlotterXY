@@ -1,14 +1,27 @@
+<script setup>
+defineProps({
+    tool: String,
+    fontFamily: String,
+    fontSizeMm: Number,
+    textAlign: String,
+    snapGrid: Boolean,
+    counters: { type: Object, default: () => ({ canUndo: false, canRedo: false }) },
+    fonts: { type: Array, default: () => [] }
+})
+defineEmits(['update:tool', 'update:fontFamily', 'update:fontSizeMm', 'update:textAlign', 'update:snapGrid', 'undo', 'redo', 'clear'])
+</script>
+
 <template>
     <aside class="panel">
         <h2 class="panel-title">Herramientas de dibujo</h2>
-
         <div class="tool-row">
             <button :class="['tool', { active: tool === 'select' }]" @click="$emit('update:tool', 'select')">↖</button>
             <button :class="['tool', { active: tool === 'free' }]" @click="$emit('update:tool', 'free')">✏️</button>
             <button :class="['tool', { active: tool === 'line' }]" @click="$emit('update:tool', 'line')">／</button>
             <button :class="['tool', { active: tool === 'rect' }]" @click="$emit('update:tool', 'rect')">▭</button>
             <button :class="['tool', { active: tool === 'circle' }]" @click="$emit('update:tool', 'circle')">◯</button>
-            <button :class="['tool', { active: tool === 'triangle' }]" @click="$emit('update:tool', 'triangle')">△</button>
+            <button :class="['tool', { active: tool === 'triangle' }]"
+                @click="$emit('update:tool', 'triangle')">△</button>
             <button :class="['tool', { active: tool === 'text' }]" @click="$emit('update:tool', 'text')">T</button>
         </div>
 
@@ -16,15 +29,13 @@
             <div>
                 <label>Fuente</label>
                 <select :value="fontFamily" @change="$emit('update:fontFamily', $event.target.value)">
-                    <option>BitcountPropDouble</option>
-                    <option>DancingScript</option>
-                    <option>NotoSansCJK-Regular</option>
+                    <option v-for="f in fonts" :key="f.family" :value="f.family">{{ f.family }}</option>
                 </select>
             </div>
             <div>
-                <label>Tamaño texto (px)</label>
-                <input type="number" min="10" step="1" :value="fontSizePx"
-                    @input="$emit('update:fontSizePx', +$event.target.value)" />
+                <label>Tamaño texto (mm)</label>
+                <input type="number" min="0.5" step="0.1" :value="fontSizeMm"
+                    @input="$emit('update:fontSizeMm', +$event.target.value)" />
             </div>
             <div>
                 <label>Alineación</label>
@@ -32,7 +43,6 @@
                     <option value="left">Izq</option>
                     <option value="center">Centro</option>
                     <option value="right">Der</option>
-                    <option value="justify">Justificar</option>
                 </select>
             </div>
         </div>
@@ -40,8 +50,11 @@
         <div class="grid-3">
             <div>
                 <label>Snapping</label>
-                <label class="row"><input type="checkbox" :checked="snapGrid"
-                        @change="$emit('update:snapGrid', $event.target.checked)" /> a grilla</label>
+                <label class="row">
+                    <input type="checkbox" :checked="snapGrid"
+                        @change="$emit('update:snapGrid', $event.target.checked)" />
+                    a grilla (workspace)
+                </label>
             </div>
             <div></div>
             <div></div>
@@ -52,22 +65,12 @@
             <button class="btn" @click="$emit('redo')" :disabled="!counters.canRedo">↷ Rehacer</button>
         </div>
 
-        <p class="muted">Texto: arrastra para crear la caja; escribe; Enter para confirmar. Trazo fijo 0.3 mm (no fill).
+        <p class="muted">
+            Coordenadas: (0,0) arriba-izquierda del workspace. Y hacia abajo.
         </p>
     </aside>
 </template>
 
-<script setup>
-defineProps({
-    tool: String,
-    fontFamily: String,
-    fontSizePx: Number,
-    textAlign: String,
-    snapGrid: Boolean,
-    counters: { type: Object, default: () => ({ canUndo: false, canRedo: false }) }
-})
-defineEmits(['update:tool', 'update:fontFamily', 'update:fontSizePx', 'update:textAlign', 'update:snapGrid', 'undo', 'redo', 'clear'])
-</script>
 
 <style scoped>
 .panel {

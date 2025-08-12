@@ -19,11 +19,11 @@
                     </div>
                     <div>
                         <label>Box (mm)</label>
-                        <input type="number" min="50" step="1" v-model.number="cfg.box" />
+                        <input type="number" min="35" step="1" v-model.number="cfg.box" />
                     </div>
                     <div>
                         <label>WorkSpace (mm)</label>
-                        <input type="number" min="50" step="1" v-model.number="cfg.workMm" />
+                        <input type="number" min="10" :max="cfg.box" step="1" v-model.number="cfg.workMm" />
                     </div>
                     <div>
                         <label>Margen (mm)</label>
