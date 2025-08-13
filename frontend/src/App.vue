@@ -157,6 +157,7 @@ async function sendToPlotter() {
             <button class="btn ghost" @click="drawerOpen = true">⚙️ Config</button>
         </header>
 
+        
         <main class="layout">
             <CanvasStage :mode="mode" :shapes="shapes" :box="cfg.box" :workMm="cfg.workMm" :margin="cfg.margin"
                 :steps="cfg.steps" :gridMm="cfg.gridMm" :flipY="cfg.flipY" :feed="cfg.feed" :rapid="cfg.rapid"

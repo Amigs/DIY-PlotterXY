@@ -19,7 +19,6 @@ ARC_STEPS_DEFAULT = 24
 class GcodeError(Exception):
     pass
 
-
 # ===================== Fonts =====================
 FONTS_DIR = os.path.join(os.path.dirname(__file__), "fonts")
 
@@ -106,29 +105,6 @@ def translate_polys(polys: list[np.ndarray], dx: float, dy: float):
         q = p.copy()
         q[:, 0] += dx
         q[:, 1] += dy
-        out.append(q)
-    return out
-
-def scale_fit_center_mm(polylines: list[np.ndarray], box_mm: float = BOX_MM_DEFAULT, margin_mm: float = 1.5):
-    """Escala y centra polilíneas dentro de un cuadro box_mm con margen (mm)."""
-    if not polylines:
-        return []
-    all_pts = np.vstack(polylines)
-    minx, miny = all_pts.min(axis=0)
-    maxx, maxy = all_pts.max(axis=0)
-    w, h = (maxx - minx), (maxy - miny)
-    if w <= 0 or h <= 0:
-        return []
-    usable = max(0.0, box_mm - 2 * margin_mm)
-    s = min(usable / w, usable / h) if (w > 0 and h > 0) else 1.0
-    tx = margin_mm + (usable - w * s) / 2.0 - minx * s
-    ty = margin_mm + (usable - h * s) / 2.0 - miny * s
-
-    out = []
-    for p in polylines:
-        q = p * s
-        q[:, 0] += tx
-        q[:, 1] += ty
         out.append(q)
     return out
 
@@ -278,22 +254,6 @@ def shapes_to_polylines(shapes: list[dict], circle_steps: int, text_steps: int, 
 
 
 # ===================== Pipelines =====================
-def generate_gcode_from_text(text: str, font_path: str | None, size_mm: float, box_mm: float,
-                              margin_mm: float, steps: int, feed: float, rapid: float,
-                              flip_y: bool = False, decimals: int = 2):
-    font = _ensure_font(font_path)
-    # 1) Texto -> polilíneas (mm) con altura aprox size_mm
-    polys = text_to_polylines(text, font, glyph_size_mm=size_mm, steps=steps)
-
-    # 2) Fit y centro en box
-    polys_mm = scale_fit_center_mm(polys, box_mm=box_mm, margin_mm=margin_mm)
-    polys_mm = maybe_flip_y(polys_mm, box_mm=box_mm, flip_y=flip_y)
-
-    # 3) G-code
-    gcode = polylines_to_gcode(polys_mm, feed_draw=feed, feed_rapid=rapid, decimals=decimals)
-    return polys_mm, gcode
-
-
 def gcode_from_shapes(shapes: list[dict], feed_draw: float, feed_rapid: float, decimals: int,
                       circle_steps: int, text_steps: int, flip_y: bool,
                       box_mm: float, work_mm: float, margin_mm: float, fit_to_work: bool):

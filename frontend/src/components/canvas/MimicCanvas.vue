@@ -1,149 +1,129 @@
 <template>
-    <section class="stage">
-        <div class="canvas-wrap" ref="wrap">
-            <canvas ref="canvas" :width="canvasW" :height="canvasH" />
-            <div class="canvas-hud">
-                <div><b>Pos</b>: {{ pos.x.toFixed(1) }}×{{ pos.y.toFixed(1) }} mm</div>
-                <div><b>Tecla</b>: {{ lastKey || '—' }}</div>
-                <div class="sep"></div>
-                <div><b>Work</b>: {{ workMm }} mm</div>
-                <div><b>Margen</b>: {{ margin }} mm</div>
-                <div><b>Feed</b>: {{ feed }} mm/min</div>
-            </div>
-        </div>
-    </section>
+  <!-- No DOM adicional; maneja teclado + WS y dibuja cursor como overlay -->
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { inject, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
-const props = defineProps({
-    box: Number, workMm: Number, margin: Number, gridMm: Number,
-    feed: Number, rapid: Number
-})
-const emits = defineEmits(['mimic:update'])
+// Stage API
+const stage = inject('stage')
 
-const canvas = ref(null)
-const canvasW = 782, canvasH = 782
-function scale() { return Math.min(canvasW, canvasH) / props.box }
-function origin() { const bp = props.box * scale(); return { ox: (canvasW - bp) / 2, oy: (canvasH - bp) / 2 } }
+// Emits (CanvasStage hace relay)
+const emit = defineEmits(['mimic-update'])
 
-const workRectMm = computed(() => { const pad = (props.box - props.workMm) / 2; return { x: pad, y: pad, w: props.workMm, h: props.workMm } })
-const activeRectMm = computed(() => { const wr = workRectMm.value, m = Math.max(0, Math.min(props.margin, Math.min(wr.w, wr.h) / 2)); return { x: wr.x + m, y: wr.y + m, w: Math.max(0, wr.w - 2 * m), h: Math.max(0, wr.h - 2 * m) } })
-
-function canvasPxFromMm(x, y) { const { ox, oy } = origin(), s = scale(); return { x: ox + x * s, y: oy + (props.box - y) * s } }
-function activeRectPx() { const r = activeRectMm.value, { ox, oy } = origin(), s = scale(); return { x: ox + r.x * s, yTop: oy + (props.box - (r.y + r.h)) * s, w: r.w * s, h: r.h * s } }
-
-const pos = reactive({ x: 0, y: 0 })
+// === Estado Mimic ===
+const penDown = ref(false)
+const ws = ref(null)
+const wsReady = ref(false)
+const mimicPos = reactive({ x: 0, y: 0 })
 const lastKey = ref('')
 
+/* =================== WS =================== */
+function wsUrl() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.hostname}:8000/ws/mimic`
+}
+function wsSend(obj) { try { ws.value?.readyState === 1 && ws.value.send(JSON.stringify(obj)) } catch { } }
+
+function connectWS() {
+  if (!stage.props.port) return
+  const s = new WebSocket(wsUrl())
+  ws.value = s
+  s.onopen = () => {
+    wsReady.value = true
+    wsSend({ t: 'hello', port: stage.props.port, baud: stage.props.baud, feed: stage.props.feed, rapid: stage.props.rapid })
+  }
+  s.onclose = () => { wsReady.value = false; ws.value = null }
+  s.onerror = () => { wsReady.value = false }
+  s.onmessage = (ev) => {
+    // opcional: manejar acks/errores
+  }
+}
+
+/* =================== Geometría mimic =================== */
 function clampMimicToActive() {
-    const r = activeRectMm.value
-    pos.x = Math.max(r.x, Math.min(r.x + r.w, pos.x))
-    pos.y = Math.max(r.y, Math.min(r.y + r.h, pos.y))
+  const r = stage.activeRectMm.value
+  mimicPos.x = Math.max(r.x, Math.min(r.x + r.w, mimicPos.x))
+  mimicPos.y = Math.max(r.y, Math.min(r.y + r.h, mimicPos.y))
 }
 
+// FIX: convertir a coords de máquina con origen en el área ACTIVA
+function toMachine(pt /* stage mm */) {
+  const ar = stage.activeRectMm.value
+  let x = pt.x - ar.x
+  let y = pt.y - ar.y
+  // si flipY, invertir respecto al área activa
+  if (stage.props.flipY) y = ar.h - y
+  return { x: +x.toFixed(3), y: +y.toFixed(3) }
+}
+
+/* =================== Teclado =================== */
 function onKey(e) {
-    const step = 1
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault()
-    switch (e.key) {
-        case 'ArrowLeft': pos.x -= step; break
-        case 'ArrowRight': pos.x += step; break
-        case 'ArrowUp': pos.y += step; break
-        case 'ArrowDown': pos.y -= step; break
-        case ' ': break
-    }
+  if (stage.props.mode !== 'mimic') return
+  const step = stage.computeGridStepMm()
+  let moved = false
+  if (['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown', ' '].includes(e.key)) e.preventDefault()
+  switch (e.key) {
+    case 'ArrowLeft': mimicPos.x -= step; moved = true; break
+    case 'ArrowRight': mimicPos.x += step; moved = true; break
+    case 'ArrowUp': mimicPos.y += step; moved = true; break
+    case 'ArrowDown': mimicPos.y -= step; moved = true; break
+    case ' ':
+      penDown.value = !penDown.value
+      wsSend({ t: 'pen', down: penDown.value })
+      break
+    case 'h': case 'H':
+      wsSend({ t: 'home' })
+      break
+  }
+  if (moved) {
     clampMimicToActive()
-    lastKey.value = e.key === ' ' ? 'Space' : e.key
-    emits('mimic:update', { ...pos, key: lastKey.value })
-    draw()
+    const m = toMachine(mimicPos)
+    wsSend({ t: 'move', x: m.x, y: m.y })
+  }
+  clampMimicToActive()
+  lastKey.value = e.key === ' ' ? 'Space' : e.key
+  stage.setMimicHud({ x: mimicPos.x, y: mimicPos.y, key: lastKey.value })
+  emit('mimic-update', { ...mimicPos, key: lastKey.value })
+  stage.requestDraw()
 }
 
-function draw() {
-    const el = canvas.value; if (!el) return
-    const ctx = el.getContext('2d'), s = scale(), dpr = window.devicePixelRatio || 1
-    if (el.width !== canvasW * dpr || el.height !== canvasH * dpr) { el.width = canvasW * dpr; el.height = canvasH * dpr; el.style.width = canvasW + 'px'; el.style.height = canvasH + 'px' }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, canvasW, canvasH)
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvasW, canvasH)
-
-    // caja + workspace + grid (ligero)
-    const { ox, oy } = origin(), boxPx = props.box * s
-    ctx.strokeStyle = '#2b2e36'; ctx.lineWidth = 1.5; ctx.strokeRect(ox, oy, boxPx, boxPx)
-    const ar = activeRectPx(); ctx.setLineDash([6, 6]); ctx.strokeStyle = '#cfd3dc'; ctx.strokeRect(ar.x, ar.yTop, ar.w, ar.h); ctx.setLineDash([])
-
-    // cursor
-    ctx.save()
-    const p = canvasPxFromMm(pos.x, pos.y)
-    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill()
-    ctx.restore()
+/* =================== Overlay cursor =================== */
+function drawOverlay(ctx) {
+  ctx.save()
+  const p = stage.canvasPxFromMm(mimicPos.x, mimicPos.y)
+  ctx.fillStyle = '#000'
+  ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
 }
 
-onMounted(() => { window.addEventListener('keydown', onKey, { passive: false }); draw() })
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKey) })
-watch(() => [props.box, props.workMm, props.margin], draw, { deep: true })
+/* =================== Ciclo =================== */
+let unregOverlay = null
+function bind() {
+  window.addEventListener('keydown', onKey, { passive: false })
+}
+function unbind() {
+  window.removeEventListener('keydown', onKey)
+}
+onMounted(() => {
+  // posicionar dentro del área activa (centro)
+  const ar = stage.activeRectMm.value
+  mimicPos.x = ar.x + ar.w / 2
+  mimicPos.y = ar.y + ar.h / 2
+  stage.setMimicHud({ x: mimicPos.x, y: mimicPos.y, key: '' })
+  bind()
+  connectWS()
+  unregOverlay = stage.registerOverlayDrawer(drawOverlay)
+})
+onBeforeUnmount(() => {
+  try { ws.value?.close() } catch { }
+  unbind()
+  if (unregOverlay) unregOverlay()
+})
+
+// reconectar si cambia el puerto
+watch(() => stage.props.port, () => {
+  try { ws.value?.close() } catch {}
+  connectWS()
+})
 </script>
-<style scoped>
-.stage {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-
-.canvas-wrap {
-    position: relative;
-    flex: 1;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 0;
-    overflow: hidden;
-}
-
-canvas {
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px var(--border) inset;
-}
-
-.canvas-hud {
-    position: absolute;
-    left: 12px;
-    top: 12px;
-    background: rgba(255, 255, 255, .92);
-    color: #111;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    padding: 8px 10px;
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    align-items: flex-start;
-    flex-wrap: wrap;
-}
-
-.canvas-hud .sep {
-    width: 1px;
-    height: 14px;
-    background: #e5e7eb
-}
-
-/* Editor tipo Excel: pequeño, estándar y claro */
-.text-overlay {
-    position: absolute;
-    border: 2px dashed #0a84ff;
-    background: rgba(255, 255, 255, 0.96);
-    color: #000;
-    outline: none;
-    border-radius: 6px;
-    padding: 4px 6px;
-    resize: none;
-    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto;
-    font-size: 14px;
-    line-height: 1.3;
-}
-</style>

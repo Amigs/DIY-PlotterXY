@@ -1,82 +1,50 @@
 <template>
-  <section class="stage">
-    <div class="canvas-wrap">
-      <canvas ref="canvas" :width="782" :height="782" />
-      <div class="canvas-hud">
-        <div><b>Work</b>: {{ workMm }} mm</div>
-        <div><b>Margen</b>: {{ margin }} mm</div>
-      </div>
-    </div>
-  </section>
+  <!-- Overlay mínimo para IA: si hay imagen (prop src), la ajusta al área activa.
+       Si no, no dibuja nada (o podrías mostrar guías propias aquí). -->
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-const props = defineProps({ box:Number, workMm:Number, margin:Number })
-const canvas = ref(null)
-onMounted(()=>{ const ctx=canvas.value.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,782,782) })
+import { inject, onMounted, onBeforeUnmount } from 'vue'
+
+const stage = inject('stage')
+
+// props opcional: imagen a encajar (si aún no está integrada en el proyecto, este overlay es no-op)
+const props = defineProps({
+  src: { type: String, default: '' }
+})
+
+let img = null
+let unregOverlay = null
+
+function drawOverlay(ctx) {
+  if (!img) return
+  const ar = stage.activeRectMm.value
+  const arPx = stage.rectPxFromMm(ar)
+  const iw = img.naturalWidth, ih = img.naturalHeight
+  if (!iw || !ih) return
+
+  // fit dentro de arPx
+  const scale = Math.min(arPx.w / iw, arPx.h / ih)
+  const w = iw * scale
+  const h = ih * scale
+  const x = arPx.x + (arPx.w - w) / 2
+  const y = arPx.yTop + (arPx.h - h) / 2
+
+  ctx.save()
+  ctx.globalAlpha = 0.9
+  ctx.drawImage(img, x, y, w, h)
+  ctx.restore()
+}
+
+onMounted(() => {
+  if (props.src) {
+    img = new Image()
+    img.onload = () => stage.requestDraw()
+    img.src = props.src
+  }
+  unregOverlay = stage.registerOverlayDrawer(drawOverlay)
+})
+onBeforeUnmount(() => {
+  if (unregOverlay) unregOverlay()
+})
 </script>
-<style scoped>
-.stage {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-}
-
-.canvas-wrap {
-    position: relative;
-    flex: 1;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 0;
-    overflow: hidden;
-}
-
-canvas {
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 0 0 1px var(--border) inset;
-}
-
-.canvas-hud {
-    position: absolute;
-    left: 12px;
-    top: 12px;
-    background: rgba(255, 255, 255, .92);
-    color: #111;
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    padding: 8px 10px;
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    align-items: flex-start;
-    flex-wrap: wrap;
-}
-
-.canvas-hud .sep {
-    width: 1px;
-    height: 14px;
-    background: #e5e7eb
-}
-
-/* Editor tipo Excel: pequeño, estándar y claro */
-.text-overlay {
-    position: absolute;
-    border: 2px dashed #0a84ff;
-    background: rgba(255, 255, 255, 0.96);
-    color: #000;
-    outline: none;
-    border-radius: 6px;
-    padding: 4px 6px;
-    resize: none;
-    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto;
-    font-size: 14px;
-    line-height: 1.3;
-}
-</style>
