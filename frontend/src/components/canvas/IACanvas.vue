@@ -1,50 +1,46 @@
-<template>
-  <!-- Overlay mínimo para IA: si hay imagen (prop src), la ajusta al área activa.
-       Si no, no dibuja nada (o podrías mostrar guías propias aquí). -->
-</template>
-
 <script setup>
-import { inject, onMounted, onBeforeUnmount } from 'vue'
-
+import { inject, onMounted } from 'vue'
 const stage = inject('stage')
+const emit = defineEmits(['add-shape'])
 
-// props opcional: imagen a encajar (si aún no está integrada en el proyecto, este overlay es no-op)
-const props = defineProps({
-  src: { type: String, default: '' }
-})
-
-let img = null
-let unregOverlay = null
-
-function drawOverlay(ctx) {
-  if (!img) return
+async function promptToStrokes(prompt) {
+  const body = {
+    prompt,
+    size: "1024x1024",
+    model: "dall-e-3",   // o "gpt-image-1"
+    style: "vivid",
+    quality: "standard",
+    work_mm: stage.props.workMm,
+    margin_mm: stage.props.margin,
+    flip_y: stage.props.flipY,
+    simplify_eps_mm: 0.10,
+    resample_step_mm: 0.20,
+    canny1: 80,
+    canny2: 160
+  }
+  const res = await fetch("http://localhost:8000/ai/prompt_to_strokes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  })
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({ detail: "error" }))
+    throw new Error(detail || "AI prompt_to_strokes failed")
+  }
+  const { strokes } = await res.json()
   const ar = stage.activeRectMm.value
-  const arPx = stage.rectPxFromMm(ar)
-  const iw = img.naturalWidth, ih = img.naturalHeight
-  if (!iw || !ih) return
-
-  // fit dentro de arPx
-  const scale = Math.min(arPx.w / iw, arPx.h / ih)
-  const w = iw * scale
-  const h = ih * scale
-  const x = arPx.x + (arPx.w - w) / 2
-  const y = arPx.yTop + (arPx.h - h) / 2
-
-  ctx.save()
-  ctx.globalAlpha = 0.9
-  ctx.drawImage(img, x, y, w, h)
-  ctx.restore()
+  for (const s of strokes) {
+    const pts = s.points.map(p => ({
+      x: ar.x + p.x,   // <-- suma offset X del área activa
+      y: ar.y + p.y    // <-- suma offset Y del área activa
+    }))
+    emit('add-shape', { type: 'path', data: pts })
+  }
+  stage.requestDraw()
 }
 
 onMounted(() => {
-  if (props.src) {
-    img = new Image()
-    img.onload = () => stage.requestDraw()
-    img.src = props.src
-  }
-  unregOverlay = stage.registerOverlayDrawer(drawOverlay)
+  promptToStrokes(`Gift`)
 })
-onBeforeUnmount(() => {
-  if (unregOverlay) unregOverlay()
-})
+//defineExpose({  })
 </script>

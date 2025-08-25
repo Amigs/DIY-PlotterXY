@@ -44,7 +44,6 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick, p
 import DibujoCanvas from './canvas/DibujoCanvas.vue'
 import MimicCanvas from './canvas/MimicCanvas.vue'
 import IACanvas from './canvas/IACanvas.vue'
-import { dist, boxFrom } from '../composables/geometry'
 
 /* =================== Props & Emits (misma API externa) =================== */
 const props = defineProps({

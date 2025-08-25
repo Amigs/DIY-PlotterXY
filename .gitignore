@@ -12,6 +12,13 @@ frontend/.env
 frontend/.vscode/
 frontend/.DS_Store
 
+# Firmware (C/C++)
+firmware/arduino_uno/.pio
+firmware/arduino_uno/.vscode/.browse.c_cpp.db*
+firmware/arduino_uno/.vscode/c_cpp_properties.json
+firmware/arduino_uno/.vscode/launch.json
+firmware/arduino_uno/.vscode/ipch
+
 # General
 .DS_Store
 *.log

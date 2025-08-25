@@ -24,7 +24,7 @@ const cfg = reactive({
     baud: 115200,
     box: 65,            // mm placa
     workMm: 35,         // mm área interna
-    margin: 5,          // mm clamp hacia adentro
+    margin: 0,          // mm clamp hacia adentro
     steps: 8,           // usado para curvas/tex interpolación
     gridMm: 2,
     flipY: false,
@@ -157,7 +157,7 @@ async function sendToPlotter() {
             <button class="btn ghost" @click="drawerOpen = true">⚙️ Config</button>
         </header>
 
-        
+
         <main class="layout">
             <CanvasStage :mode="mode" :shapes="shapes" :box="cfg.box" :workMm="cfg.workMm" :margin="cfg.margin"
                 :steps="cfg.steps" :gridMm="cfg.gridMm" :flipY="cfg.flipY" :feed="cfg.feed" :rapid="cfg.rapid"

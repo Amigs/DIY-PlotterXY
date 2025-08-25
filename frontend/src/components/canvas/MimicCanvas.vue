@@ -4,6 +4,7 @@
 
 <script setup>
 import { inject, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { toMachine } from '../../composables/geometry'
 
 // Stage API
 const stage = inject('stage')
@@ -21,7 +22,7 @@ const lastKey = ref('')
 /* =================== WS =================== */
 function wsUrl() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  return `${proto}://${location.hostname}:8000/ws/mimic`
+  return `${proto}://${location.hostname}:8000/mimic/ws`
 }
 function wsSend(obj) { try { ws.value?.readyState === 1 && ws.value.send(JSON.stringify(obj)) } catch { } }
 
@@ -47,16 +48,6 @@ function clampMimicToActive() {
   mimicPos.y = Math.max(r.y, Math.min(r.y + r.h, mimicPos.y))
 }
 
-// FIX: convertir a coords de máquina con origen en el área ACTIVA
-function toMachine(pt /* stage mm */) {
-  const ar = stage.activeRectMm.value
-  let x = pt.x - ar.x
-  let y = pt.y - ar.y
-  // si flipY, invertir respecto al área activa
-  if (stage.props.flipY) y = ar.h - y
-  return { x: +x.toFixed(3), y: +y.toFixed(3) }
-}
-
 /* =================== Teclado =================== */
 function onKey(e) {
   if (stage.props.mode !== 'mimic') return
@@ -78,7 +69,7 @@ function onKey(e) {
   }
   if (moved) {
     clampMimicToActive()
-    const m = toMachine(mimicPos)
+    const m = toMachine(mimicPos, stage.activeRectMm.value, stage.props.flipY)
     wsSend({ t: 'move', x: m.x, y: m.y })
   }
   clampMimicToActive()

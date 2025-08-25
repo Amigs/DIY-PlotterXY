@@ -3,5 +3,7 @@ uvicorn[standard]
 numpy
 matplotlib
 pyserial
-pydantic
+pydantic-settings
 python-multipart
+openai
+opencv-python

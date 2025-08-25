@@ -11,6 +11,8 @@ from matplotlib.textpath import TextPath
 from matplotlib.font_manager import FontProperties
 from matplotlib.path import Path as MplPath
 
+from core.settings import FONTS_DIR
+
 BOX_MM_DEFAULT = 35.0
 FEED_RAPID_DEFAULT = 3000.0
 FEED_DRAW_DEFAULT = 1200.0
@@ -20,8 +22,6 @@ class GcodeError(Exception):
     pass
 
 # ===================== Fonts =====================
-FONTS_DIR = os.path.join(os.path.dirname(__file__), "fonts")
-
 def _font_path_from_family(family: str | None) -> str | None:
     if not family:
         return None
@@ -130,12 +130,14 @@ def maybe_flip_y(polys_mm: list[np.ndarray], height_mm: float, flip_y: bool) -> 
 def polylines_to_gcode(polys_mm: list[np.ndarray], feed_draw: float = FEED_DRAW_DEFAULT,
                         feed_rapid: float = FEED_RAPID_DEFAULT, decimals: int = 2) -> list[str]:
     g: list[str] = []
-    g += ["G21", "G90", "G28", "M5"]
+    g += ["G21", "G90", "G28", "M5", "M73 P0"]
+    total = sum(1 for poly in polys_mm if len(poly) >= 2)
+    done = 0
     for poly in polys_mm:
         if len(poly) < 2:
             continue
         x0, y0 = poly[0]
-        g.append(f"G0 X{round(float(x0),decimals)} Y{round(float(y0),decimals)} F{int(feed_rapid)}")
+        g.append(f"G0 X{round(float(x0),decimals)} Y{round(float(y0),decimals)}")
         g.append("M3")
         first = True
         for x, y in poly[1:]:
@@ -145,7 +147,10 @@ def polylines_to_gcode(polys_mm: list[np.ndarray], feed_draw: float = FEED_DRAW_
             else:
                 g.append(f"G1 X{round(float(x),decimals)} Y{round(float(y),decimals)}")
         g.append("M5")
-    g += ["G0 X0 Y0"]
+        done += 1
+        pct = int(done * 100 / total)
+        g.append(f"M73 P{pct}")
+    g += ["G0 X0 Y0", "M73 P100"]
     return g
 
 
@@ -278,7 +283,7 @@ def gcode_from_shapes(shapes: list[dict], feed_draw: float, feed_rapid: float, d
     return g
 
 
-# --- NUEVO: clipping de segmentos (Liang–Barsky) y polilíneas ---
+# --- clipping de segmentos (Liang–Barsky) y polilíneas ---
 def _clip_segment_to_rect(x0, y0, x1, y1, xmin, xmax, ymin, ymax, eps=1e-9):
     dx, dy = x1 - x0, y1 - y0
     p = [-dx, dx, -dy, dy]
