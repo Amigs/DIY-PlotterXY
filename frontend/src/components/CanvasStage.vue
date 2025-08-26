@@ -549,9 +549,10 @@ canvas {
   font-weight: 600;
   color: white;
 }
+
 .ai-box {
   position: absolute;
-  left: 36%;
+  left: calc(50% - 270px);
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -559,6 +560,7 @@ canvas {
   padding: 1rem 1.5rem;
   border-radius: 12px;
 }
+
 .spinner {
   width: 18px;
   height: 18px;
