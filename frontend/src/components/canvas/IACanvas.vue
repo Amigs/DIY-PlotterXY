@@ -1,13 +1,13 @@
 <script setup>
-import { inject, onMounted } from 'vue'
+import { inject } from 'vue'
 const stage = inject('stage')
 const emit = defineEmits(['add-shape'])
 
-async function promptToStrokes(prompt) {
+async function promptToStrokes(prompt, model = 'dall-e-3') {
   const body = {
     prompt,
     size: "1024x1024",
-    model: "dall-e-3",   // o "gpt-image-1"
+    model,
     style: "vivid",
     quality: "standard",
     work_mm: stage.props.workMm,
@@ -39,8 +39,13 @@ async function promptToStrokes(prompt) {
   stage.requestDraw()
 }
 
-onMounted(() => {
-  promptToStrokes(`Gift`)
-})
-//defineExpose({  })
+async function runGenerate(payload) {
+  const norm = typeof payload === 'string' ? { prompt: payload } : (payload || {})
+  const { prompt, model } = norm
+  if (!prompt) throw new Error('Falta prompt')
+  await promptToStrokes(prompt, model || 'dall-e-3')
+}
+defineExpose({ runGenerate })
 </script>
+
+<template></template>

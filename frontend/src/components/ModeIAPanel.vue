@@ -10,8 +10,8 @@
             <div>
                 <label>Modelo</label>
                 <select v-model="modelValue.model">
+                    <option>dall-e-3</option>
                     <option>stable-diffusion</option>
-                    <option>sdxl</option>
                     <option>flux</option>
                 </select>
             </div>
@@ -24,12 +24,22 @@
                 <input type="number" min="1" max="4" v-model.number="modelValue.variants" />
             </div>
         </div>
-        <p class="muted">El canvas central se mantiene. Esta vista define la solicitud para tu backend.</p>
+        <div class="mode-pill" @click="validate()">Genera con IA</div>
     </aside>
 </template>
 
 <script setup>
-const modelValue = defineModel({ type: Object, default: () => ({ prompt: '', model: 'stable-diffusion', seed: undefined, variants: 1 }) })
+const modelValue = defineModel({ type: Object, default: () => ({ prompt: '', model: 'dall-e-3', seed: undefined, variants: 1 }) })
+const emit = defineEmits(['generate'])
+
+function validate() {
+    console.log(modelValue.prompt)
+    if (!modelValue.value.prompt) {
+        alert('El prompt no puede estar vacío')
+        return;
+    }
+    emit('generate', { prompt: modelValue.value.prompt, model: modelValue.value.model })
+}
 </script>
 
 <style scoped>
@@ -84,5 +94,18 @@ textarea {
 .muted {
     color: var(--muted);
     font-size: 13px
+}
+
+.mode-pill {
+    width: fit-content;
+    height: fit-content;
+    margin-left: 8px;
+    margin-top: 12px;
+    padding: 12px 20px;
+    border-radius: 999px;
+    font-size: 15px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    color: #fff;
+    cursor: pointer;
 }
 </style>

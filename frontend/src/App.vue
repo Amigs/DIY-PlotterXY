@@ -18,6 +18,10 @@ const currentPanel = computed(() =>
 )
 
 // === Config global
+const fonts = ref([]) // {family, url, format}[]
+const backendOk = ref(false)
+const aiRequest = ref(null)
+
 const cfg = reactive({
     ports: [],          // se llenan desde backend
     port: '',
@@ -32,9 +36,6 @@ const cfg = reactive({
     rapid: 3000,
     decimals: 2,
 })
-
-const fonts = ref([]) // {family, url, format}[]
-const backendOk = ref(false)
 
 // UI de Dibujo
 const ui = reactive({
@@ -80,7 +81,20 @@ const panelProps = computed(() => {
         }
     }
     if (mode.value === 'ia') {
-        return { modelValue: { prompt: '', model: 'stable-diffusion', seed: undefined, variants: 1 } }
+        return {
+            modelValue: { prompt: '', model: 'dall-e-3', seed: undefined, variants: 1 },
+            onGenerate: (p) => {
+                const payload = typeof p === 'string'
+                    ? { prompt: p }
+                    : { ...p }
+
+                aiRequest.value = {
+                    prompt: payload.prompt ?? '',
+                    model: payload.model ?? 'dall-e-3',
+                    ts: Date.now()
+                }
+            }
+        }
     }
     return { pos: mimicState, key: mimicState.key }
 })
@@ -151,7 +165,6 @@ async function sendToPlotter() {
                 <button :class="['tab', { active: mode === 'ia' }]" @click="mode = 'ia'">IA</button>
                 <button :class="['tab', { active: mode === 'mimic' }]" @click="mode = 'mimic'">Mimic</button>
             </nav>
-            <div class="mode-pill">MODO: {{ mode.toUpperCase() }}</div>
             <div class="spacer" />
             <span class="badge" :class="backendOk ? 'ok' : 'err'">{{ backendOk ? 'API OK' : 'API OFF' }}</span>
             <button class="btn ghost" @click="drawerOpen = true">⚙️ Config</button>
@@ -162,7 +175,7 @@ async function sendToPlotter() {
             <CanvasStage :mode="mode" :shapes="shapes" :box="cfg.box" :workMm="cfg.workMm" :margin="cfg.margin"
                 :steps="cfg.steps" :gridMm="cfg.gridMm" :flipY="cfg.flipY" :feed="cfg.feed" :rapid="cfg.rapid"
                 :tool="ui.tool" :fontFamily="ui.fontFamily" :fontSizeMm="ui.fontSizeMm" :textAlign="ui.textAlign"
-                :snapGrid="ui.snapGrid" :port="cfg.port" :baud="cfg.baud" @add-shape="addShape"
+                :snapGrid="ui.snapGrid" :port="cfg.port" :baud="cfg.baud" :aiRequest="aiRequest" @add-shape="addShape"
                 @update-last-path="updateLastPath" @push-undo="pushUndo" @mimic:update="mimicState = $event" />
 
             <component :is="currentPanel" v-bind="panelProps" @undo="undo" @redo="redo" @clear="clearAll" />
@@ -233,15 +246,6 @@ async function sendToPlotter() {
     height: 3px;
     background: var(--accent);
     border-radius: 4px
-}
-
-.mode-pill {
-    margin-left: 8px;
-    padding: 6px 10px;
-    border-radius: 999px;
-    font-size: 12px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    color: #fff
 }
 
 .spacer {

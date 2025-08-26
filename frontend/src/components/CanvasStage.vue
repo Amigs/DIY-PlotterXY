@@ -16,26 +16,23 @@
       </div>
 
       <!-- Overlay de texto (tipo Excel) -->
-      <textarea
-        v-if="textOverlay.visible && mode === 'dibujo'"
-        ref="textInput"
-        class="text-overlay"
-        :style="textOverlayStyle"
-        v-model="textOverlay.value"
-        @keydown.enter.stop.prevent="commitText"
-        @blur="commitText"
-        placeholder="Escribe y Enter…"
-      />
+      <textarea v-if="textOverlay.visible && mode === 'dibujo'" ref="textInput" class="text-overlay"
+        :style="textOverlayStyle" v-model="textOverlay.value" @keydown.enter.stop.prevent="commitText"
+        @blur="commitText" placeholder="Escribe y Enter…" />
     </div>
 
     <!-- Router por modo (no renderiza DOM visual, solo engancha lógica) -->
-    <component
-      :is="activeComponent"
-      @add-shape="(p) => $emit('add-shape', p)"
-      @update-last-path="(p) => $emit('update-last-path', p)"
-      @push-undo="() => $emit('push-undo')"
-      @mimic-update="(p) => $emit('mimic:update', p)"
-    />
+    <component :is="activeComponent" ref="activeRef" @add-shape="(p) => $emit('add-shape', p)"
+      @update-last-path="(p) => $emit('update-last-path', p)" @push-undo="() => $emit('push-undo')"
+      @mimic-update="(p) => $emit('mimic:update', p)" />
+
+    <!-- Overlay loading -->
+    <div v-if="aiBusy" class="ai-overlay">
+      <div class="ai-box">
+        <div class="spinner"></div>
+        <span>Generando...</span>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -71,6 +68,9 @@ const props = defineProps({
   fontSizeMm: { type: Number, default: 3 },  // tamaño en mm reales
   textAlign: { type: String, default: 'left' },
   snapGrid: { type: Boolean, default: true },
+
+  // IA
+  aiRequest: { type: Object, default: null },
 })
 
 const emit = defineEmits(['add-shape', 'update-last-path', 'push-undo', 'mimic:update'])
@@ -395,6 +395,10 @@ function wrapText(ctx, text, maxWidth) {
   return lines
 }
 
+/* =================== Modo IA =================== */
+const activeRef = ref(null)
+const aiBusy = ref(false)
+
 /* =================== Provide para los subcomponentes =================== */
 provide('stage', {
   // refs
@@ -418,6 +422,8 @@ provide('stage', {
   showTextOverlayPx,
   // mimic HUD
   setMimicHud,
+  // IA Generation
+  aiBusy,
   // relay de eventos hacia el CanvasStage (que a su vez re-emite al padre externo)
   relay: {
     addShape: (p) => emit('add-shape', p),
@@ -447,6 +453,23 @@ watch(
   () => [props.shapes, props.box, props.workMm, props.margin, props.gridMm, props.flipY, props.fontFamily, props.fontSizeMm, props.textAlign, props.mode, props.snapGrid],
   requestDraw,
   { deep: true }
+)
+
+watch(
+  () => props.aiRequest && props.aiRequest.ts,
+  async (ts) => {
+    if (!ts) return
+    if (props.mode !== 'ia') return
+    const child = activeRef.value
+    if (!child || typeof child.runGenerate !== 'function') return
+
+    try {
+      aiBusy.value = true
+      await child.runGenerate(props.aiRequest)
+    } finally {
+      aiBusy.value = false
+    }
+  }
 )
 </script>
 
@@ -512,5 +535,42 @@ canvas {
   font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto;
   font-size: 14px;
   line-height: 1.3;
+}
+
+.ai-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .25);
+  pointer-events: none;
+  gap: .5rem;
+  font-weight: 600;
+  color: white;
+}
+.ai-box {
+  position: absolute;
+  left: 36%;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  background: rgba(0, 0, 0, .6);
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
