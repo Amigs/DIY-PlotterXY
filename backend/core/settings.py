@@ -10,7 +10,7 @@ FONTS_DIR.mkdir(parents=True, exist_ok=True)
 class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = 'XXXX'
     OPENAI_ENDPOINT: str | None = 'YYYYY'
-    OPENAI_API_VERSION: str = '2024-04-01-preview'
+    OPENAI_API_VERSION: str = 'zzzz'
     CORS_ORIGINS: list[str] = ["*"]
 
 settings = Settings()
