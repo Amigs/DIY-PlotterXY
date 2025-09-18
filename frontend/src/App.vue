@@ -147,7 +147,8 @@ async function sendToPlotter() {
             wait_ok: true,
         })
         console.log('LOG SERIAL:', log)
-        alert('Enviado al plotter ✔️\n' + (log.slice(-5).join('\n') || '...'))
+        //alert('Enviado al plotter ✔️\n' + (log.slice(-5).join('\n') || '...'))
+        alert('Dibujo Completo ✔️\n')
     } catch (e) {
         console.error(e)
         alert('Error al enviar: ' + (e?.response?.data?.detail || e.message))

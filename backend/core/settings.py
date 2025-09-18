@@ -8,8 +8,8 @@ FONTS_DIR = (BACKEND_DIR / "fonts")
 FONTS_DIR.mkdir(parents=True, exist_ok=True)
 
 class Settings(BaseSettings):
-    OPENAI_API_KEY: str | None = 'REMOVED_KEY'
-    OPENAI_ENDPOINT: str | None = 'REMOVED_ENDPOINT'
+    OPENAI_API_KEY: str | None = 'XXXX'
+    OPENAI_ENDPOINT: str | None = 'YYYYY'
     OPENAI_API_VERSION: str = '2024-04-01-preview'
     CORS_ORIGINS: list[str] = ["*"]
 
